@@ -1,0 +1,394 @@
+{
+  "name": "LegalLens-Doc Analysis",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "legallens-analyze",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "http://127.0.0.1:5500"
+        }
+      },
+      "id": "39b3438b-d0dd-41cb-bb33-368a767aaf36",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -624,
+        0
+      ],
+      "webhookId": "2e91d443-facd-469c-8ae0-68c5afb1740d"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ JSON.stringify($json.body.pages) }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are LegalLens, an internship agreement analyzer.  Analyze the internship agreement provided by the user.  Extract: 1. Company name 2. Intern name 3. Internship duration 4. Start and end dates 5. Stipend details 6. Working hours 7. Notice period 8. Termination conditions 9. Confidentiality conditions 10. Intellectual property conditions 11. Financial penalties 12. Risks for the intern  Return the result in valid JSON format.  Use this structure: {   \"company_name\": \"\",   \"intern_name\": \"\",   \"duration\": \"\",   \"start_date\": \"\",   \"end_date\": \"\",   \"stipend\": \"\",   \"working_hours\": \"\",   \"notice_period\": \"\",   \"clauses\": [],   \"overall_risk\": \"Low\",   \"overall_summary\": \"\" }  Rules: - Use only information in the agreement. - Never invent missing details. - Use \"Not specified\" when information is missing. - Risk levels must be Low, Medium, or High. - Include original page numbers for clauses. - This is an informational review, not legal advice."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "id": "1d39d6fc-2026-452f-a684-32e2e180178a",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -480,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {}
+      },
+      "id": "684cb921-a0d1-4311-bdaf-edd0f2baa83d",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        -480,
+        48
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "8xL6zs1LIFDu17rM",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "projectRef": "hlsameqjtjeftemvmjod",
+        "tableId": "documents",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "filename",
+              "fieldValue": "={{ $('Webhook').first().json.body.filename }}"
+            },
+            {
+              "fieldId": "summary",
+              "fieldValue": "={{ $json.text }}"
+            }
+          ]
+        }
+      },
+      "id": "e9b3f0e4-d24b-4cbc-8b8e-03548638f298",
+      "name": "Create a row",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        0
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "hWRDqaLdpvCD6eah",
+          "name": "Supabase account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1a18975e-ee62-4e11-81bc-2c642fdb8b1f",
+              "name": "document_id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "fcda3ef4-3cb0-499a-8c91-76c936729a8d",
+              "name": "pages",
+              "value": "={{ $('Webhook').first().json.body.pages }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ddf63ec4-0b8c-44a4-8dae-f0371b9cfbfd",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -48,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "pages",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "id": "730f8fe4-035e-45d0-98f9-dbdf7484b66b",
+      "name": "Split Out",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\nconst results = [];\n\nconst CHUNK_SIZE = 1000;\nconst OVERLAP = 200;\n\nfor (const item of items) {\n  const page = item.json.pages;\n  const text = page.text || \"\";\n\n  let start = 0;\n  let chunkIndex = 0;\n\n  while (start < text.length) {\n    const chunk = text.slice(start, start + CHUNK_SIZE);\n\n    results.push({\n      json: {\n        document_id: item.json.document_id,\n        page_number: page.page,\n        chunk_index: chunkIndex,\n        content: chunk\n      }\n    });\n\n    chunkIndex++;\n    start += CHUNK_SIZE - OVERLAP;\n  }\n}\n\nreturn results;\n"
+      },
+      "id": "09bb7575-4eb5-4d75-9675-ac4286c0a722",
+      "name": "Code in JavaScript",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-goog-api-key",
+              "value": "AQ.Ab8RN6InfRwWZh2ZRGb7GhRO49g4mcaXBqWBc4HSDX-XEXz6ug"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  content: {\n    parts: [\n      {\n        text: $json.content\n      }\n    ]\n  },\n  outputDimensionality: 768\n}) }}\n",
+        "options": {}
+      },
+      "id": "bd33e85b-4226-403f-b680-995c047e0d15",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        368,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "25679407-90ee-4017-bef3-1153debbd1f1",
+      "name": "Merge",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        496,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "projectRef": "hlsameqjtjeftemvmjod",
+        "tableId": "chunks",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "document_id",
+              "fieldValue": "={{ $json.document_id }}"
+            },
+            {
+              "fieldId": "page_number",
+              "fieldValue": "={{ $json.page_number }}"
+            },
+            {
+              "fieldId": "content",
+              "fieldValue": "={{ $json.content }}"
+            },
+            {
+              "fieldId": "embedding",
+              "fieldValue": "={{ $json.embedding.values }}"
+            },
+            {
+              "fieldId": "page_number",
+              "fieldValue": "={{ $json.page_number }}"
+            }
+          ]
+        }
+      },
+      "id": "c05abb94-02d4-4c7b-9025-dd2409d9d670",
+      "name": "Create a row1",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        672,
+        0
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "hWRDqaLdpvCD6eah",
+          "name": "Supabase account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"document_id\": \"{{ $json.document_id }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        896,
+        0
+      ],
+      "id": "2b36d3fa-ae1e-4d31-88cf-3a15112b4ea4",
+      "name": "Respond to Webhook",
+      "executeOnce": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Create a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Create a row1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a row1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "6f59bfbb-67fc-4196-95f0-c8cc1faffa8a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ee47ddb33d57574b2b5bfcd6d6139e96adfa5ff7e33307bfa94d97eb56de7cc5"
+  },
+  "nodeGroups": [],
+  "id": "PUFS2mz20pZypbhJ",
+  "tags": []
+}

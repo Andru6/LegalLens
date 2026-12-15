@@ -1,0 +1,286 @@
+{
+  "name": "LegalLens - Question Answering",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "legallens-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "aa7da3e1-1e4f-45ce-a673-b861ef140f3c",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        -1328,
+        -128
+      ],
+      "webhookId": "ccc64fa7-5fcc-49c5-a31d-89ff0f0bd7bc"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "383a51b1-5ded-489e-8b80-ae924855aaca",
+              "name": "question",
+              "value": "={{ $json.body.question }}",
+              "type": "string"
+            },
+            {
+              "id": "e5ee9334-53ee-489b-9eea-cccce5c2a18c",
+              "name": "document_id",
+              "value": "={{ $json.body.document_id }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0b29a7bd-7352-43ca-a60e-54aa11961666",
+      "name": "Edit Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -1120,
+        -128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "x-goog-api-key",
+              "value": "AQ.Ab8RN6InfRwWZh2ZRGb7GhRO49g4mcaXBqWBc4HSDX-XEXz6ug"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  content: {\n    parts: [\n      {\n        text: $json.question\n      }\n    ]\n  },\n  outputDimensionality: 768\n}) }}\n",
+        "options": {}
+      },
+      "id": "33848890-d1a8-45ac-b980-be179c776880",
+      "name": "HTTP Request",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -864,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "d0e7493a-07db-49f4-a862-17000c84d806",
+      "name": "Merge",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        -704,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://hlsameqjtjeftemvmjod.supabase.co/rest/v1/rpc/match_chunks",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "apikey",
+              "value": "sb_publishable_UpOAIIN_iXCNpAhJq5Dq5A_XMM8i9zP"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer sb_publishable_UpOAIIN_iXCNpAhJq5Dq5A_XMM8i9zP"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  query_embedding: `[${$json.embedding.values.join(\",\")}]`,\n  match_count: 5,\n  filter_document_id: $json.document_id\n}) }}\n",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "8e4b8a19-bf5a-4f4e-a4a3-561a30cef783",
+      "name": "HTTP Request1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -496,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are LegalLens, an AI assistant specializing in internship agreement analysis.\n\nYour task is to answer the user's questions based on the agreement content retrieved from the database.\n\nAGREEMENT CONTENT:\n{{ $json.body.map(item => item.content).join(\"\\n\\n\") }}\n\nUSER QUESTION:\n{{ $('Edit Fields').first().json.question }}\n\nINSTRUCTIONS:\n1. Answer using only the agreement content provided above.\n2. Do not invent clauses, dates, amounts, or obligations.\n3. If the answer is not available in the agreement, clearly state that.\n4. Mention the relevant clause number and page number wherever possible.\n5. Explain legal terms in simple, understandable language.\n6. Highlight important risks or obligations when relevant.\n7. Keep answers clear, structured, and concise.\n8. Do not provide definitive legal advice.\n\nRespond directly to the user's question.",
+        "batching": {}
+      },
+      "id": "c2224123-378f-493f-a432-ab33deb9d964",
+      "name": "Basic LLM Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -304,
+        -112
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "id": "fe04d694-0081-46fd-ab1d-1ef32603a7d4",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -304,
+        80
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "hoQWQlxTUUqwIKSe",
+          "name": "Groq account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ answer: $json.text }) }}",
+        "options": {}
+      },
+      "id": "e12a3c5c-e41d-42c5-bb06-e9c77f09953d",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -32,
+        -112
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "4a61196d-570b-421f-88dc-22341954c885",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ee47ddb33d57574b2b5bfcd6d6139e96adfa5ff7e33307bfa94d97eb56de7cc5"
+  },
+  "nodeGroups": [],
+  "id": "BJxv4Uo1i74f3SnO",
+  "tags": []
+}
