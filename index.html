@@ -1,0 +1,790 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LegalLens - AI Agreement Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.6/purify.min.js"></script>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f4f7f5;
+    color: #20332a;
+}
+
+header {
+    background: #173d2c;
+    color: white;
+    padding: 22px 8%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+header h1 {
+    font-size: 25px;
+}
+
+header span {
+    color: #a9d5b8;
+}
+
+header p {
+    font-size: 12px;
+    color: #c9d9ce;
+    margin-top: 5px;
+}
+
+.container {
+    max-width: 1100px;
+    margin: 35px auto;
+    padding: 0 20px;
+}
+
+.welcome {
+    margin-bottom: 25px;
+}
+
+.welcome h2 {
+    font-size: 27px;
+    margin-bottom: 8px;
+}
+
+.welcome p {
+    color: #718078;
+}
+
+.section {
+    background: white;
+    padding: 24px;
+    border-radius: 12px;
+    margin-bottom: 22px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+}
+
+.section h3 {
+    margin-bottom: 17px;
+    font-size: 18px;
+}
+
+.upload-box {
+    border: 2px dashed #83ad92;
+    background: #f7fbf8;
+    padding: 35px 15px;
+    text-align: center;
+    border-radius: 10px;
+}
+
+.upload-box p {
+    color: #718078;
+    margin: 10px 0;
+    font-size: 14px;
+}
+
+input[type="file"] {
+    margin-top: 12px;
+    max-width: 100%;
+}
+
+button {
+    background: #246c45;
+    color: white;
+    border: none;
+    padding: 12px 22px;
+    border-radius: 7px;
+    cursor: pointer;
+    margin-top: 12px;
+    font-size: 14px;
+}
+
+button:hover {
+    background: #174c30;
+}
+
+button:disabled {
+    background: #82998b;
+    cursor: not-allowed;
+}
+
+#fileName {
+    margin-top: 12px;
+    font-size: 14px;
+    color: #246c45;
+}
+
+.hidden {
+    display: none;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+.info-card {
+    background: #f3f8f4;
+    padding: 18px;
+    border-radius: 9px;
+    border-left: 4px solid #43835c;
+}
+
+.info-card p {
+    font-size: 13px;
+    color: #718078;
+    margin-bottom: 8px;
+}
+
+.info-card h4 {
+    font-size: 17px;
+}
+
+.risk-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 15px;
+}
+
+.risk-card {
+    padding: 18px;
+    border-radius: 9px;
+    background: #fff8f4;
+    border: 1px solid #f0d9cc;
+}
+
+.risk-card h4 {
+    margin-bottom: 10px;
+}
+
+.risk-card p {
+    color: #65736b;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.risk {
+    display: inline-block;
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 20px;
+    margin-bottom: 12px;
+}
+
+.high {
+    color: #b42318;
+    background: #fee4e2;
+}
+
+.review {
+    color: #946200;
+    background: #fff1c2;
+}
+
+.page {
+    color: #246c45;
+    font-size: 12px;
+    margin-top: 10px;
+}
+
+.chat-box {
+    background: #f4f8f5;
+    padding: 18px;
+    border-radius: 9px;
+    margin-bottom: 15px;
+}
+
+.chat-box p {
+    line-height: 1.7;
+    font-size: 14px;
+}
+
+.chat-entry {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid #e1e9e3;
+}
+
+.chat-answer {
+    margin-top: 8px;
+    font-size: 14px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.chat-answer > :first-child { margin-top: 0; }
+.chat-answer > :last-child { margin-bottom: 0; }
+.chat-answer p, .chat-answer ul, .chat-answer ol,
+.chat-answer blockquote, .chat-answer pre { margin: 9px 0; }
+.chat-answer h1, .chat-answer h2, .chat-answer h3,
+.chat-answer h4 { margin: 16px 0 8px; line-height: 1.35; }
+.chat-answer ul, .chat-answer ol { padding-left: 24px; }
+.chat-answer li { margin: 4px 0; }
+.chat-answer table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 13px;
+}
+.chat-answer table th, .chat-answer table td {
+    border: 1px solid #d8e2da;
+    padding: 9px 11px;
+    text-align: left;
+    vertical-align: top;
+}
+.chat-answer table th { background: #eaf3ed; }
+.chat-answer blockquote {
+    border-left: 3px solid #43835c;
+    padding: 8px 12px;
+    background: #eef5f0;
+    color: #42564a;
+}
+.chat-answer code {
+    background: #edf1ee;
+    padding: 2px 5px;
+    border-radius: 4px;
+}
+.chat-answer pre {
+    padding: 12px;
+    background: #edf1ee;
+    border-radius: 7px;
+    overflow-x: auto;
+}
+.chat-answer pre code { padding: 0; background: transparent; }
+
+.chat-input {
+    display: flex;
+    gap: 10px;
+}
+
+.chat-input input {
+    flex: 1;
+    min-width: 0;
+    padding: 13px;
+    border: 1px solid #ccd8cf;
+    border-radius: 7px;
+    font-size: 14px;
+}
+
+.chat-input button {
+    margin-top: 0;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #829087;
+    font-size: 12px;
+}
+
+@media(max-width: 700px) {
+    header {
+        padding: 20px;
+    }
+
+    .grid, .risk-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .chat-input {
+        flex-direction: column;
+    }
+
+    .chat-answer table {
+        display: block;
+        overflow-x: auto;
+        white-space: normal;
+    }
+
+    .chat-input button {
+        width: 100%;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <h1>Legal<span>Lens</span></h1>
+        <p>AI-POWERED AGREEMENT ANALYZER</p>
+    </div>
+    <div>Document Analysis</div>
+</header>
+
+<div class="container">
+
+    <div class="welcome">
+        <h2>Understand your agreements better.</h2>
+        <p>Upload an internship agreement and identify important clauses and potential risks.</p>
+    </div>
+
+    <!-- UPLOAD SECTION -->
+
+    <div class="section">
+        <h3>01. Upload Agreement</h3>
+
+        <div class="upload-box">
+            <h2>📄</h2>
+            <h3>Select your PDF document</h3>
+            <p>Choose an internship agreement from your device.</p>
+
+            <input type="file" id="pdfFile" accept=".pdf,application/pdf">
+
+            <p id="fileName">No file selected</p>
+
+            <button onclick="analyzeDocument()">
+                Analyze Document
+            </button>
+        </div>
+    </div>
+    <!-- EXTRACTED PDF TEXT -->
+
+    <div id="extractedSection" class="section hidden">
+
+        <h3>PDF Text Extraction</h3>
+
+        <p id="extractionStatus">
+            Waiting for PDF...
+        </p>
+
+        <div style="margin-top:15px;">
+            <h4>Extracted Page Data</h4>
+
+            <pre id="extractedOutput"
+                style="background:#f3f8f4;
+                padding:15px;
+                margin-top:10px;
+                border-radius:8px;
+                white-space:pre-wrap;
+                overflow-wrap:anywhere;
+                max-height:400px;
+                overflow-y:auto;
+                font-size:12px;">
+            </pre>
+        </div>
+
+    </div>
+    <!-- ANALYSIS RESULTS -->
+
+    <div id="results" class="hidden">
+
+        <!-- SUMMARY -->
+
+        <div class="section">
+            <h3>02. Document Summary</h3>
+
+            <p id="documentTitle" style="margin-bottom:20px;">
+                Internship Agreement
+            </p>
+
+            <div class="grid">
+
+                <div class="info-card">
+                    <p>Duration</p>
+                    <h4>6 Months</h4>
+                </div>
+
+                <div class="info-card">
+                    <p>Payment</p>
+                    <h4>Unpaid</h4>
+                </div>
+
+                <div class="info-card">
+                    <p>Notice Period</p>
+                    <h4>3 Months</h4>
+                </div>
+
+            </div>
+
+            <p style="margin-top:20px; line-height:1.7;">
+                This internship agreement describes a six-month
+                unpaid internship. It includes a three-month
+                notice period and conditions regarding early
+                termination and confidentiality.
+            </p>
+        </div>
+
+        <!-- RISK ANALYSIS -->
+
+        <div class="section">
+            <h3>03. Risk Detection</h3>
+
+            <div class="risk-grid">
+
+                <div class="risk-card">
+                    <span class="risk high">HIGH RISK</span>
+                    <h4>Early Termination</h4>
+
+                    <p>
+                        A financial penalty may apply if the
+                        intern leaves before completing the
+                        agreement.
+                    </p>
+
+                    <p class="page">Reference: Page 3</p>
+                </div>
+
+                <div class="risk-card">
+                    <span class="risk review">REVIEW</span>
+                    <h4>Confidentiality</h4>
+
+                    <p>
+                        The agreement restricts disclosure
+                        of confidential company information.
+                        Review the scope of these restrictions.
+                    </p>
+
+                    <p class="page">Reference: Page 4</p>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- CHATBOT -->
+
+        <div class="section">
+            <h3>04. Ask LegalLens</h3>
+
+            <div style="margin-bottom:15px;">
+                <label for="documentId" style="display:block; margin-bottom:7px; font-weight:bold; font-size:14px;">Document ID</label>
+                <input
+                    type="text"
+                    id="documentId"
+                    placeholder="Paste the document UUID from Supabase"
+                    style="width:100%; padding:12px; border:1px solid #ccd8cf; border-radius:7px; font-size:14px;"
+                >
+                <p style="font-size:12px; color:#718078; margin-top:6px;">Use the ID of the agreement whose chunks are stored in Supabase.</p>
+            </div>
+
+            <div class="chat-box" id="chatOutput">
+                <p>
+                    <strong>LegalLens:</strong>
+                    Hello! I can help you understand the
+                    internship agreement. Ask me a question.
+                </p>
+            </div>
+
+            <div class="chat-input">
+
+                <input
+                    type="text"
+                    id="question"
+                    placeholder="Ask a question about your agreement..."
+                >
+
+                <button onclick="askQuestion()">
+                    Ask
+                </button>
+
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<footer>
+    LegalLens © 2026 | AI-Powered Agreement Analysis
+    <br><br>
+    Demo interface – Sample results are for demonstration only.
+</footer>
+
+<script>
+    
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+// PDF upload webhook. Keep this as your existing upload workflow URL.
+const webhookURL =
+    "https://jishnujpm.app.n8n.cloud/webhook/legallens-analyze";
+
+// Chatbot production webhook. The n8n chatbot workflow must be active.
+const chatbotWebhookURL =
+    "https://jishnujpm.app.n8n.cloud/webhook/legallens-chat";
+
+// Get HTML elements
+const pdfFile = document.getElementById("pdfFile");
+const fileName = document.getElementById("fileName");
+
+// Display selected PDF
+pdfFile.addEventListener("change", function () {
+    const file = this.files[0];
+
+    if (!file) {
+        fileName.textContent = "No file selected";
+        return;
+    }
+
+    if (file.type !== "application/pdf") {
+        alert("Please select a PDF file.");
+        this.value = "";
+        fileName.textContent = "No file selected";
+        return;
+    }
+
+    fileName.textContent = "Selected: " + file.name;
+});
+
+// Extract PDF and send data to n8n
+async function analyzeDocument() {
+    const file = pdfFile.files[0];
+
+    if (!file) {
+        alert("Please upload a PDF first.");
+        return;
+    }
+
+    const results = document.getElementById("results");
+    const section = document.getElementById("extractedSection");
+    const status = document.getElementById("extractionStatus");
+    const output = document.getElementById("extractedOutput");
+
+    const button = document.querySelector(".upload-box button");
+
+    let pdf;
+
+    try {
+        button.disabled = true;
+        button.textContent = "Extracting PDF...";
+
+        section.classList.remove("hidden");
+        results.classList.add("hidden");
+
+        status.textContent = "Reading your PDF...";
+        output.textContent = "";
+
+        // STEP 1: Read PDF
+        const arrayBuffer = await file.arrayBuffer();
+
+        pdf = await pdfjsLib.getDocument({
+            data: new Uint8Array(arrayBuffer)
+        }).promise;
+
+        const pages = [];
+
+        // STEP 2: Extract each page
+        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+            status.textContent =
+                `Extracting page ${pageNumber} of ${pdf.numPages}...`;
+
+            const page = await pdf.getPage(pageNumber);
+            const textContent = await page.getTextContent();
+
+            const pageText = textContent.items
+                .map(item => item.str + (item.hasEOL ? "\n" : " "))
+                .join("")
+                .trim();
+
+            pages.push({
+                page: pageNumber,
+                text: pageText
+            });
+        }
+
+        // STEP 3: Prepare extracted document
+        const extractedDocument = {
+            filename: file.name,
+            pages: pages
+        };
+
+        window.extractedDocument = extractedDocument;
+
+        // Display extracted text
+        output.textContent = JSON.stringify(
+            extractedDocument,
+            null,
+            2
+        );
+
+        status.textContent =
+            `PDF extracted successfully: ${pages.length} pages. Sending to n8n...`;
+
+        // STEP 4: Send JSON to n8n
+        const response = await fetch(webhookURL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(extractedDocument)
+        });
+
+        // STEP 5: Check n8n response
+        const responseText = await response.text();
+
+        if (!response.ok) {
+            throw new Error(
+                `n8n returned HTTP ${response.status}: ${responseText}`
+            );
+        }
+
+        console.log("Successfully sent to n8n:", responseText);
+
+        // If the upload workflow returns a document ID, fill it automatically.
+        // Otherwise, paste the document UUID from Supabase into the field below.
+        try {
+            const uploadResult = JSON.parse(responseText);
+            const returnedId = uploadResult.document_id ||
+                uploadResult.documentId ||
+                uploadResult.id ||
+                uploadResult.data?.document_id ||
+                uploadResult.data?.id;
+            if (returnedId) {
+                document.getElementById("documentId").value = returnedId;
+            }
+        } catch (e) {
+            // The upload webhook may return plain text; manual ID entry is supported.
+        }
+
+        status.textContent =
+            "Document sent to n8n. Confirm the document ID below before chatting.";
+
+        // Show demo results (not yet generated by Gemini)
+        document.getElementById("documentTitle").textContent = file.name;
+
+        results.classList.remove("hidden");
+
+        results.scrollIntoView({
+            behavior: "smooth"
+        });
+
+    } catch (error) {
+        console.error("LegalLens error:", error);
+
+        status.textContent =
+            "PDF extraction or n8n connection failed.";
+
+        alert(
+            "Error: " + error.message +
+            "\n\nCheck your n8n Webhook and browser Console."
+        );
+
+    } finally {
+        if (pdf) {
+            await pdf.destroy();
+        }
+
+        button.disabled = false;
+        button.textContent = "Analyze Document";
+    }
+}
+
+// Send the user's question to the n8n RAG chatbot workflow.
+async function askQuestion() {
+    const input = document.getElementById("question");
+    const question = input.value.trim();
+    const documentId = document.getElementById("documentId").value.trim();
+    const output = document.getElementById("chatOutput");
+    const askButton = document.querySelector(".chat-input button");
+
+    if (!question) {
+        alert("Please enter a question.");
+        return;
+    }
+
+    if (!documentId) {
+        alert("Please enter the document ID from your Supabase documents table first.");
+        document.getElementById("documentId").focus();
+        return;
+    }
+
+    // Show the user's question immediately.
+    const message = document.createElement("div");
+    message.className = "chat-entry";
+
+    const userMessage = document.createElement("p");
+    const userLabel = document.createElement("strong");
+    userLabel.textContent = "You: ";
+    userMessage.appendChild(userLabel);
+    userMessage.appendChild(document.createTextNode(question));
+
+    const botMessage = document.createElement("div");
+    botMessage.className = "chat-answer";
+    const botLabel = document.createElement("strong");
+    botLabel.textContent = "LegalLens";
+    const answerText = document.createElement("div");
+    answerText.textContent = "Thinking...";
+    botMessage.appendChild(botLabel);
+    botMessage.appendChild(answerText);
+
+    message.appendChild(userMessage);
+    message.appendChild(botMessage);
+    output.appendChild(message);
+
+    input.value = "";
+    askButton.disabled = true;
+    askButton.textContent = "Asking...";
+
+    try {
+        const response = await fetch(chatbotWebhookURL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            // These field names must match the fields read by your n8n workflow.
+            body: JSON.stringify({
+                question: question,
+                document_id: documentId
+            })
+        });
+
+        const responseText = await response.text();
+
+        if (!response.ok) {
+            throw new Error(`n8n returned HTTP ${response.status}: ${responseText}`);
+        }
+
+        let data;
+        try {
+            data = JSON.parse(responseText);
+        } catch (e) {
+            data = responseText;
+        }
+
+        // Supports common n8n response shapes. Adjust if your Respond to Webhook
+        // node uses a different property name.
+        let answer = typeof data === "string" ? data :
+            data.answer || data.output || data.response || data.text ||
+            data.result || data.message || data.data?.answer ||
+            data.data?.output || data.data?.response;
+
+        if (answer && typeof answer === "object") {
+            answer = JSON.stringify(answer, null, 2);
+        }
+
+        if (!answer) {
+            answer = "The webhook responded, but no answer field was found. Check the Respond to Webhook output in n8n. Raw response: " + responseText;
+        }
+
+        if (window.marked && window.DOMPurify) {
+            answerText.innerHTML = DOMPurify.sanitize(marked.parse(String(answer)));
+        } else {
+            // Safe plain-text fallback if the Markdown libraries cannot load.
+            answerText.textContent = String(answer);
+        }
+
+    } catch (error) {
+        console.error("LegalLens chatbot error:", error);
+        answerText.textContent = "Unable to get an answer: " + error.message +
+            ". Check that the n8n chatbot workflow is active and that its webhook allows requests from this webpage.";
+    } finally {
+        askButton.disabled = false;
+        askButton.textContent = "Ask";
+    }
+}
+
+
+</script>
+
+</body>
+</html>
